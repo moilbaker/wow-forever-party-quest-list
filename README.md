@@ -10,9 +10,15 @@ An addon for World of Warcraft: Forever that makes the on-screen quest list shor
 
 > **Status:** the automated tests pass, but the addon hasn't been confirmed in the live game yet.
 
+## Download
+
+**[Download PartyQuestList.zip](https://github.com/moilbaker/wow-forever-party-quest-list/releases/latest/download/PartyQuestList.zip)** (latest version)
+
+Older versions and release notes are on the [releases page](https://github.com/moilbaker/wow-forever-party-quest-list/releases).
+
 ## Install
 
-1. Copy the `PartyQuestList` folder into `World of Warcraft\_forever_\Interface\AddOns`.
+1. Unzip the download and copy the `PartyQuestList` folder into `World of Warcraft\_forever_\Interface\AddOns`.
 2. Restart the game.
 3. On the character screen, click **AddOns** and check that Party Quest List is ticked.
 
