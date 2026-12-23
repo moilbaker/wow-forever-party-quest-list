@@ -1,2 +1,3 @@
 *.zip
+!/download/*.zip
 /wow-ui-source/
