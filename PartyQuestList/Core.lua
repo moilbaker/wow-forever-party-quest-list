@@ -103,6 +103,15 @@ function ns.AddReadyText(tooltip, questID)
 	return true
 end
 
+-- Who else is on a quest, and how far each of them is.
+function ns.AddSharersText(tooltip, questID)
+	tooltip:AddLine(" ")
+	tooltip:AddLine("Also on this quest: " .. table.concat(ns.GetSharers(questID), ", "),
+		ns.BLUE.r, ns.BLUE.g, ns.BLUE.b, true)
+	local omitTitle, ignoreActivePlayer = true, false
+	tooltip:SetQuestPartyProgress(questID, omitTitle, ignoreActivePlayer)
+end
+
 -- EVENTS ------------------------------------------------------------------------------------------
 
 -- A short text that changes whenever anyone in the party picks up or drops one of our quests.
@@ -129,6 +138,7 @@ function ns.Refresh()
 	lastSignature = PartySignature()
 	ns.RefreshTracker()
 	ns.RefreshQuestLog()
+	ns.RefreshMap()
 end
 
 -- Several events can arrive together, so they are answered once, a moment later.

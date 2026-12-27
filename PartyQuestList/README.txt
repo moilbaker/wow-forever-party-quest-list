@@ -1,4 +1,4 @@
-PARTY QUEST LIST 0.4.0, for World of Warcraft: Forever
+PARTY QUEST LIST 0.5.0, for World of Warcraft: Forever
 
 INSTALL
 1. Copy the PartyQuestList folder into
@@ -20,10 +20,13 @@ WHAT IT DOES
 - Quest log: the same ticks and one-line quests, a blue badge on shared quests, and a
   count of shared quests on each zone.
 - In a party of three or more, the names of whoever shares a quest are shown under it.
+- World map: the same blue badge on the round "..." and "?" icons of shared quests, with a number when
+  two or more people share one. Point at an icon to see who they are and their progress.
 - Mouse over a quest (or select it with a controller) for the full text and party progress.
 
 GOOD TO KNOW
 - It only knows about people in your party. In a raid, that is your own group.
+- Badges appear on the world map, not the minimap.
 - Tracking doesn't change during combat or on a flight path. It catches up afterwards.
 - The arrow to the quest you have selected stays, even when that quest is for another zone.
 - Zones come from the quest spots the game shows on the map. A quest without one goes by the

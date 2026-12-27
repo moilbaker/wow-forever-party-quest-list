@@ -31,11 +31,7 @@ local function OnIconEnter(button)
 	GameTooltip:SetText(C_QuestLog.GetTitleForQuestID(questID) or "")
 	ns.AddReadyText(GameTooltip, questID)
 	if ns.IsShared(questID) then
-		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine("Also on this quest: " .. table.concat(ns.GetSharers(questID), ", "),
-			ns.BLUE.r, ns.BLUE.g, ns.BLUE.b, true)
-		local omitTitle, ignoreActivePlayer = true, false
-		GameTooltip:SetQuestPartyProgress(questID, omitTitle, ignoreActivePlayer)
+		ns.AddSharersText(GameTooltip, questID)
 	end
 	GameTooltip:Show()
 end

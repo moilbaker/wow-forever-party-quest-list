@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002
 ## Title: Party Quest List
-## Notes: Shows which of your quests your party is also on, and tidies finished quests, in the on-screen quest list and the quest log.
-## Version: 0.4.0
+## Notes: Shows which of your quests your party is also on, and tidies finished quests, in the on-screen quest list, the quest log and the map.
+## Version: 0.5.0
 ## SavedVariables: PartyQuestListDB
 ## SavedVariablesPerCharacter: PartyQuestListCharDB
 ## IconTexture: Interface\AddOns\PartyQuestList\Media\badge
@@ -12,3 +12,4 @@ Zone.lua
 Tracker.lua
 Gamepad.lua
 QuestLog.lua
+Map.lua

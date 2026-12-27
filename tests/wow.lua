@@ -74,7 +74,7 @@ function Region:GetScript(n) return self._scripts[n] end
 function Region:HookScript(n, f) local o = self._scripts[n]; self._scripts[n] = function(...) if o then o(...) end; f(...) end end
 function Region:Run(n, ...) if self._scripts[n] then self._scripts[n](self, ...) end end
 function Region:RegisterEvent(e) W.listeners = W.listeners or {}; W.listeners[e] = W.listeners[e] or {}; W.listeners[e][self] = true end
-for _, n in ipairs({ "SetTextColor", "SetMaxLines", "SetJustifyH", "SetTexture", "SetColorTexture", "SetGradient", "SetAlpha", "SetAtlas", "SetTexCoord", "SetDesaturated", "Restart", "RegisterForClicks", "SetPingWorldMap", "SetStyle", "SetSelected", "UpdateButtonStyle", "SetFontObject", "EnableMouse", "SetVertexColor", "UnregisterEvent" }) do Region[n] = noop end
+for _, n in ipairs({ "SetTextColor", "SetDrawLayer", "SetMaxLines", "SetJustifyH", "SetTexture", "SetColorTexture", "SetGradient", "SetAlpha", "SetAtlas", "SetTexCoord", "SetDesaturated", "Restart", "RegisterForClicks", "SetPingWorldMap", "SetStyle", "SetSelected", "UpdateButtonStyle", "SetFontObject", "EnableMouse", "SetVertexColor", "UnregisterEvent" }) do Region[n] = noop end
 function Region:SetQuestID(id) self.questID = id end
 
 -- Lua extras the client provides

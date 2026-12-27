@@ -2,7 +2,7 @@
 
 An addon for World of Warcraft: Forever that makes the on-screen quest list shorter and shows which quests your party is also on.
 
-- **Shared quests:** groups quests into "Shared with …", "Just you" and "Ready to hand in", and marks shared quests in the quest log. Nobody else has to install anything.
+- **Shared quests:** groups quests into "Shared with …", "Just you" and "Ready to hand in", and marks shared quests in the quest log and on the world map. Nobody else has to install anything.
 - **Current zone only:** tracks the quests you can progress or hand in where you are, and untracks the rest.
 - **Finished quests:** shrink to one line with a green tick.
 - **Collapsible groups:** click a heading to close or open it.
@@ -12,7 +12,7 @@ An addon for World of Warcraft: Forever that makes the on-screen quest list shor
 
 ## Download
 
-**[Download PartyQuestList.zip](https://github.com/moilbaker/wow-forever-party-quest-list/raw/main/download/PartyQuestList.zip)** (version 0.4.0)
+**[Download PartyQuestList.zip](https://github.com/moilbaker/wow-forever-party-quest-list/raw/main/download/PartyQuestList.zip)** (version 0.5.0)
 
 ## Install
 
@@ -38,6 +38,7 @@ Behaviour and limits are described in [PartyQuestList/README.txt](PartyQuestList
 | `Tracker.lua` | Arranges the on-screen quest list |
 | `Gamepad.lua` | Controller navigation and tooltips |
 | `QuestLog.lua` | Ticks, badges and counts in the quest log |
+| `Map.lua` | Badges and tooltips on the world map's quest icons |
 
 The addon never writes to the game's own tables or calls its update functions, because that can make the game block clicks on quest items. Keep to that when changing it.
 

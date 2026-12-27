@@ -38,6 +38,12 @@ W.Build = function(template, parent)
 		for _, k in ipairs({ "TagTexture", "StorylineTexture", "HighlightTexture" }) do b[k] = New("Texture", b) end
 		b.Checkbox = New("Frame", b); b.Checkbox.CheckMark = New("Texture", b.Checkbox)
 		b.Text:SetPoint("TOPLEFT", 31, -8); return b
+	elseif template == "pin" then
+		local b = New("Button", WorldMapFrame); Mixin(b, POIButtonMixin, QuestPinMixin); b:SetSize(20, 20)
+		b.Display = New("Frame", b); b.Display.UpdateInProgress, b.Display.SetOffset = noop, noop
+		for _, k in ipairs({ "NormalTexture", "PushedTexture", "HighlightTexture", "Glow", "LinkGlow" }) do b[k] = New("Texture", b) end
+		b.UpdateButtonStyle, b.UseFrameLevelType, b.SetPosition, b.SetDefaultMapPinScale, b.OnLegendPinMouseEnter, b.EvaluateManagedHighlight = noop, noop, noop, noop, noop, noop
+		return b
 	elseif template == "header" then
 		local b = New("Button", contents); Mixin(b, QuestLogHeaderCodeMixin); b:SetSize(289, 22); b.UpdateCollapsedState = noop; return b
 	elseif template == "objective" then
@@ -48,6 +54,40 @@ end
 for k, t in pairs({ titleFramePool = "title", headerFramePool = "header", objectiveFramePool = "objective", campaignHeaderFramePool = "x", campaignHeaderMinimalFramePool = "x", covenantCallingsHeaderFramePool = "x" }) do
 	QuestScrollFrame[k] = W.Pool("Frame", t)
 end
+
+-- The world map, with the game's own quest icon code and a plain canvas under it
+QuestUtils_IsQuestWorldQuest, QuestUtils_IsQuestBonusObjective, HaveQuestData = noop, noop, function() return true end
+QuestUtils_AddQuestTypeToTooltip, GameTooltip_CheckAddQuestTimeToTooltip, GetNumQuestItemDrops = noop, noop, function() return 0 end
+MapUtil = { ShouldMapTypeShowQuests = function() return true end }
+C_TaskQuest = { DoesMapShowTaskQuestObjectives = noop }
+GetQuestsOnMapCached = function(id) return C_QuestLog.GetQuestsOnMap(id) end
+MapPinHighlight_CheckHighlightPin = noop
+CreateCounter = function() local n = 0; return function() n = n + 1; return n end end
+secureexecuterange = function(t, f, ...) for k, v in pairs(t) do f(k, v, ...) end end
+W.Load("Blizzard_POIButton/POIButtonUtil.lua")
+W.Load("Blizzard_POIButton/POIButton.lua")
+W.Load("Blizzard_MapCanvas/MapCanvas_DataProviderBase.lua")
+WorldMapPOIQuantizerMixin = { OnLoad = noop, ClearAndQuantize = noop }
+W.Load("Blizzard_SharedMapDataProviders/QuestDataProvider.lua")
+POIButtonHighlightManager = { SetHighlight = noop, ClearHighlight = noop, GetQuestID = noop }
+W.callbacks = {}
+EventRegistry.RegisterCallback = function(_, e, f, owner) W.callbacks[e] = W.callbacks[e] or {}; W.callbacks[e][owner] = f end
+EventRegistry.TriggerEvent = function(_, e, ...) for owner, f in pairs(W.callbacks[e] or {}) do f(owner, ...) end end
+WorldMapFrame = New("Frame", UIParent)
+local pins = W.Pool("Button", "pin")
+local provider = CreateFromMixins(QuestDataProviderMixin)
+WorldMapFrame.dataProviders = { [provider] = true, [CreateFromMixins(MapCanvasDataProviderMixin)] = true }
+function WorldMapFrame:GetMapID() return 10 end
+function WorldMapFrame:EnumeratePinsByTemplate(t) assert(t == "QuestPinTemplate"); return pins:EnumerateActive() end
+function WorldMapFrame:RemoveAllPinsByTemplate() pins:ReleaseAll() end
+function WorldMapFrame:AcquirePin(t)
+	assert(t == "QuestPinTemplate")
+	local pin, new = pins:Acquire()
+	if new then pin:SetScript("OnEnter", pin.OnMouseEnter); pin:OnLoad() end
+	pin:Show(); return pin
+end
+provider.GetMap = function() return WorldMapFrame end
+provider.poiQuantizer = WorldMapPOIQuantizerMixin
 
 -- The addon, in the order its .toc lists
 local ns = {}
@@ -330,6 +370,52 @@ Test("quest log: open log follows party changes", function()
 	W.party = { { name = "Thrain", quests = {} } }; QuestLogQuests_Update(); local h = contents:GetHeight()
 	W.party[1].quests = { 3 }; W.Fire("UNIT_QUEST_LOG_CHANGED", "party1")
 	local _, _, badge = Art(Row(3)); assert(badge:IsShown()); Eq(contents:GetHeight(), h); LogNoOverlap()
+end)
+-- World map ----------------------------------------------------------------------------------------
+local function Pins()
+	local o = {}
+	for pin in pins:EnumerateActive() do
+		local text = tostring(pin:GetQuestID())
+		for _, f in ipairs({ pin:GetChildren() }) do
+			if f ~= pin.Display and f:IsShown() then
+				local person, disc, count = f:GetRegions()
+				assert(person:IsShown() ~= disc:IsShown(), "one badge at a time")
+				text = text .. (person:IsShown() and "*" or "=" .. count:GetText())
+			end
+		end
+		o[#o + 1] = text
+	end
+	return table.concat(o, " ")
+end
+local function PinFor(id) for pin in pins:EnumerateActive() do if pin:GetQuestID() == id then return pin end end end
+local function OpenMap(...) for _, id in ipairs({ ... }) do W.Q(id).at = 10 end; WorldMapFrame:Show(); provider:RefreshAllData() end
+Test("map: no badges when alone", function() OpenMap(1, 2, 3); Eq(Pins(), "1 2 3") end)
+Test("map: badge on shared quests, a number when several share", function()
+	W.party = { { name = "Thrain", quests = { 1, 2 } }, { name = "Orrik", quests = { 2 } } }
+	OpenMap(1, 2, 3); Eq(Pins(), "1* 2=2 3")
+end)
+Test("map: reused icons don't keep an old badge", function()
+	W.party = { { name = "Thrain", quests = { 1 } } }; OpenMap(1, 3); Eq(Pins(), "1* 3")
+	W.Q(1).at = nil; W.Q(2).at = 10; provider:RefreshAllData(); Eq(Pins(), "2 3")
+end)
+Test("map: open map follows party changes", function()
+	W.party = { { name = "Thrain", quests = {} } }; OpenMap(1, 3); Eq(Pins(), "1 3")
+	W.party[1].quests = { 3 }; W.Fire("UNIT_QUEST_LOG_CHANGED", "party1"); Eq(Pins(), "1 3*")
+	W.party = {}; W.Fire("GROUP_ROSTER_UPDATE"); Eq(Pins(), "1 3")
+end)
+Test("map: tooltip names who shares it and survives the game's rewrites", function()
+	W.party = { { name = "Thrain", quests = { 1 } } }
+	for _, gamepad in ipairs({ false, true }) do
+		W.gamepad = gamepad; OpenMap(1, 3)
+		PinFor(1):Run("OnEnter")
+		for _ = 1, 3 do
+			local text = table.concat(GameTooltip.lines, "|")
+			local _, n = text:gsub("Also on this quest: Thrain", ""); Eq(n, 1, text)
+			assert(text:find("3/8 Rot Blossom", 1, true) and text:find("party progress 1", 1, true), text)
+			PinFor(1):UpdateTooltip()
+		end
+		PinFor(3):Run("OnEnter"); assert(not table.concat(GameTooltip.lines, "|"):find("Also on", 1, true))
+	end
 end)
 Test("/pql runs", function() local p = print; print = noop; SlashCmdList.PARTYQUESTLIST(""); print = p end)
 
