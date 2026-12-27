@@ -62,6 +62,7 @@ MapUtil = { ShouldMapTypeShowQuests = function() return true end }
 C_TaskQuest = { DoesMapShowTaskQuestObjectives = noop }
 GetQuestsOnMapCached = function(id) return C_QuestLog.GetQuestsOnMap(id) end
 MapPinHighlight_CheckHighlightPin = noop
+QUEST_DASH = "- "
 CreateCounter = function() local n = 0; return function() n = n + 1; return n end end
 secureexecuterange = function(t, f, ...) for k, v in pairs(t) do f(k, v, ...) end end
 W.Load("Blizzard_POIButton/POIButtonUtil.lua")
