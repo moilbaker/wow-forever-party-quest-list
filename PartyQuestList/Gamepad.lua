@@ -64,7 +64,7 @@ local function HookIcon(block)
 end
 
 function ns.UpdateGamepadNavigation()
-	local order = ns.navigationOrder
+	local order = ns.trackerOrder
 	if not IsGamepad() or #order == 0 then
 		return
 	end
@@ -97,7 +97,7 @@ end
 
 hooksecurefunc(ObjectiveTrackerFrame, "UpdateSmartNavigationOverrides", ns.UpdateGamepadNavigation)
 
--- The quest to start on: the one that was in view, or else the first on show, or the first section
+-- The quest to start on: the one it was opened for, or else the first on show, or the first section
 -- title when every section is collapsed.
 local function FirstStop()
 	local first

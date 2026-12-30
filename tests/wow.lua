@@ -69,7 +69,7 @@ function Region:SetFrameLevel(l) self._level = l end
 function Region:GetScale() return 1 end
 function Region:CreateTexture() return New("Texture", self) end
 function Region:CreateFontString() return New("FontString", self) end
-function Region:SetScript(n, f) self._scripts[n] = f; if n == "OnUpdate" then W.ticking = W.ticking or {}; W.ticking[self] = true end end
+function Region:SetScript(n, f) self._scripts[n] = f end
 function Region:GetScript(n) return self._scripts[n] end
 function Region:HookScript(n, f) local o = self._scripts[n]; self._scripts[n] = function(...) if o then o(...) end; f(...) end end
 function Region:Run(n, ...) if self._scripts[n] then self._scripts[n](self, ...) end end
@@ -79,11 +79,9 @@ function Region:SetAlpha(a) self._alpha = a end
 function Region:GetAlpha() return self._alpha or 1 end
 function Region:EnableMouse(on) self._mouse = on end
 function Region:IsMouseEnabled() return self._mouse ~= false end
-function Region:IsMouseOver() return W.mouseOver == self end
 function Region:IsObjectType(t) return self._kind == t end
 function Region:SetAttribute(k, v) self._attributes = self._attributes or {}; self._attributes[k] = v end
 function Region:GetAttribute(k) return self._attributes and self._attributes[k] end
-IsMouselooking = function() return W.mouselook end
 Menu = { GetManager = function() return { IsAnyMenuOpen = function() return W.menuOpen or false end } end }
 function Region:SetQuestID(id) self.questID = id end
 

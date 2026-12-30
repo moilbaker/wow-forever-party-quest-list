@@ -70,11 +70,11 @@ function ns.CreateIcon(parent, texture, size)
 	return icon
 end
 
--- A blue wash that fades in from the left, behind a shared quest.
-function ns.CreateWash(parent)
+-- A wash of colour that fades in from the left, behind a quest.
+function ns.CreateWash(parent, r, g, b)
 	local wash = parent:CreateTexture(nil, "BACKGROUND", nil, -8)
 	wash:SetColorTexture(1, 1, 1, 1)
-	wash:SetGradient("HORIZONTAL", CreateColor(0.16, 0.51, 0.78, 0), CreateColor(0.16, 0.51, 0.78, 0.35))
+	wash:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0), CreateColor(r, g, b, 0.35))
 	return wash
 end
 
@@ -178,13 +178,13 @@ C_Timer.NewTicker(5, function()
 end)
 
 -- /pql prints what the addon sees, for working out why a quest is or isn't shown. "/pql zone"
--- turns tracking by zone on or off, and "/pql fold" the folding of the on-screen list.
+-- turns tracking by zone on or off, and "/pql fold" the one-line quests in the on-screen list.
 SLASH_PARTYQUESTLIST1 = "/pql"
 SlashCmdList.PARTYQUESTLIST = function(text)
 	local command = strtrim(text or ""):lower()
 	if command == "fold" then
 		ns.ToggleFolding()
-		print("|cff6cc4ffParty Quest List|r: folding the quest list is " .. (ns.IsFoldingOn() and "on." or "off."))
+		print("|cff6cc4ffParty Quest List|r: one line for each quest is " .. (ns.IsFoldingOn() and "on." or "off."))
 		return
 	elseif command == "zone" then
 		ns.ToggleZoneTracking()

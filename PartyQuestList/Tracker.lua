@@ -1,6 +1,6 @@
 -- The on-screen quest list: sorts the game's own quest blocks into sections and shrinks finished
--- quests to one line. Each section can be collapsed. What is folded away is up to
--- Fold.lua. The blocks stay the game's, so level colours, quest item buttons and other addons'
+-- quests to one line. Each section can be collapsed. Which quests are down to one
+-- line is up to Fold.lua. The blocks stay the game's, so level colours, quest item buttons and other addons'
 -- buttons (such as Spoken's play button) keep working and move along with them.
 
 local _, ns = ...
@@ -11,7 +11,6 @@ local SAVED_KEYS = { [SHARED] = "shared", [ALONE] = "alone", [READY] = "ready" }
 local BLOCK_GAP = 10
 local ROW_GAP = 6				-- between quests that are down to one line
 local LIST_TITLE_HEIGHT = 38	-- the room the game leaves for its "All Objectives" title
-local SUMMARY_HEIGHT = 16
 local TOP_GAP = 8
 local SECTION_HEIGHT = 19
 local SECTION_GAP = 8
@@ -33,11 +32,8 @@ local heightChange = 0				-- how much taller or shorter we made the module
 
 local titleShift = 0				-- how far the list moved up into the room of hidden titles
 
--- The section titles and quest blocks on show, from top to bottom.
+-- The section titles and quest blocks on show, from top to bottom. Read by Gamepad.lua.
 ns.trackerOrder = {}
--- The same for the whole list, also while it is folded, so that the controller's steps are ready
--- before it enters the list. The game doesn't let them be changed in combat. Read by Gamepad.lua.
-ns.navigationOrder = {}
 
 -- COLLAPSING --------------------------------------------------------------------------------------
 
@@ -48,12 +44,23 @@ local function CollapsedSections()
 	return PartyQuestListDB.collapsed
 end
 
+-- With one line for each quest, "Ready to hand in" starts out collapsed to its title and count. That
+-- choice is kept apart from the one for the full list.
+local function SavedKey(index)
+	return index == READY and ns.IsFoldingOn() and "readyShort" or SAVED_KEYS[index]
+end
+
 local function IsCollapsed(index)
-	return CollapsedSections()[SAVED_KEYS[index]] == true
+	local key = SavedKey(index)
+	local saved = CollapsedSections()[key]
+	if saved == nil then
+		return key == "readyShort"
+	end
+	return saved
 end
 
 local function ToggleSection(index)
-	CollapsedSections()[SAVED_KEYS[index]] = not IsCollapsed(index)
+	CollapsedSections()[SavedKey(index)] = not IsCollapsed(index)
 	PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 	ns.RefreshTracker()
 end
@@ -120,7 +127,8 @@ local function GetDecoration(block)
 			namesBadge = ns.CreateIcon(frame, "badge", 12),
 			names = frame:CreateFontString(nil, "ARTWORK", "ObjectiveTrackerLineFont"),
 			progress = frame:CreateFontString(nil, "ARTWORK", "ObjectiveTrackerLineFont"),
-			wash = ns.CreateWash(block),
+			wash = ns.CreateWash(block, 0.16, 0.51, 0.78),
+			glow = ns.CreateWash(block, 1, 0.82, 0),
 		}
 		deco.namesBadge:SetPoint("BOTTOMLEFT", 0, 0)
 		deco.names:SetPoint("LEFT", deco.namesBadge, "RIGHT", 5, 0)
@@ -128,10 +136,11 @@ local function GetDecoration(block)
 		deco.names:SetJustifyH("LEFT")
 		deco.names:SetMaxLines(1)
 		deco.names:SetTextColor(ns.BLUE.r, ns.BLUE.g, ns.BLUE.b)
-		deco.progress:SetPoint("TOPRIGHT", -2, 0)
 		deco.progress:SetTextColor(0.8, 0.8, 0.8)
 		deco.wash:SetPoint("TOPLEFT", 0, 4)
 		deco.wash:SetPoint("BOTTOMRIGHT", 0, -4)
+		deco.glow:SetPoint("TOPLEFT", 0, 4)
+		deco.glow:SetPoint("BOTTOMRIGHT", 0, -4)
 		decorations[block] = deco
 	end
 	return deco
@@ -208,23 +217,49 @@ local function DimExtras(block, dim)
 	end
 end
 
--- Buttons that other addons put on the block, such as Spoken's play button. They show and hide
--- those themselves, so only their see-through setting is touched.
-local function DimForeignButtons(block, dim)
+-- Buttons that other addons put on the block, such as Spoken's play button.
+local function ForeignButtons(block)
+	local buttons = {}
 	for _, child in ipairs({ block:GetChildren() }) do
 		if child:IsObjectType("Button") and child ~= block.HeaderButton and child ~= block.poiButton then
-			SetDimmed(child, dim)
+			table.insert(buttons, child)
 		end
 	end
+	return buttons
 end
 
--- With oneLine, only the title and how far along the quest is. With inSummary, the quest stands on
--- its own without a section title, so it carries the badge itself.
-local function DressBlock(block, section, oneLine, inSummary, keepText)
+-- Puts "8/10" at the end of a quest's line. Returns the height that the line needs.
+local function PlaceProgress(block, progress, text)
+	local right, height = 2, 0
+	if text and not ns.IsGamepad() then
+		-- The mouse can reach the buttons at any time, so they stay, and the text goes beside them.
+		-- Spoken puts its play button under the item button.
+		if block.ItemButton then
+			right, height = 30, 26
+		end
+		for _, button in ipairs(ForeignButtons(block)) do
+			if button:IsShown() then
+				right, height = math.max(right, 20), block.ItemButton and 42 or height
+			end
+		end
+	end
+	progress:SetText(text or "")
+	progress:ClearAllPoints()
+	progress:SetPoint("TOPRIGHT", -right, 0)
+	-- A long title needs the room itself.
+	progress:SetShown(text ~= nil and text ~= ""
+		and block.HeaderText:GetStringWidth() + progress:GetStringWidth() + right + 6 <= block:GetWidth())
+	return height
+end
+
+-- With oneLine, only the title and how far along the quest is.
+local function DressBlock(block, section, oneLine)
 	local questID = block.id
 	local deco = GetDecoration(block)
 	local finished = section == READY
-	local compact = oneLine or (finished and not keepText and CanCompact(questID))
+	-- Where to hand in a finished quest is worth knowing while the controller is on it.
+	local compact = oneLine
+		or (finished and questID ~= ns.GetHighlightedQuest() and CanCompact(questID))
 	local shared = ns.IsShared(questID)
 	local height = compact and block.HeaderText:GetHeight() or block.height
 
@@ -238,14 +273,14 @@ local function DressBlock(block, section, oneLine, inSummary, keepText)
 			hiddenLines[line] = nil
 		end
 	end
-	DimExtras(block, oneLine)
-	DimForeignButtons(block, oneLine)
-
-	local progress = oneLine and ns.ProgressText(questID) or ""
-	deco.progress:SetText(progress)
-	-- A long title needs the room itself.
-	deco.progress:SetShown(progress ~= ""
-		and block.HeaderText:GetStringWidth() + deco.progress:GetStringWidth() + 8 <= block:GetWidth())
+	-- With a controller, the buttons of a quest appear once it is selected.
+	local dim = oneLine and ns.IsGamepad()
+	DimExtras(block, dim)
+	for _, button in ipairs(ForeignButtons(block)) do
+		SetDimmed(button, dim)
+	end
+	height = math.max(height, PlaceProgress(block, deco.progress, oneLine and ns.ProgressText(questID) or nil))
+	deco.glow:SetShown(ns.IsFoldingOn() and ns.IsFlashing(questID))
 
 	deco.tick:SetShown(finished)
 	if finished then
@@ -258,7 +293,7 @@ local function DressBlock(block, section, oneLine, inSummary, keepText)
 	end
 
 	-- In a party of two the "Shared with" title already says who it is. In a bigger party, name them.
-	local showNames = shared and not finished and not oneLine and not inSummary and ns.PartySize() > 1
+	local showNames = shared and not finished and not oneLine and ns.PartySize() > 1
 	deco.names:SetShown(showNames)
 	deco.namesBadge:SetShown(showNames)
 	if showNames then
@@ -266,10 +301,10 @@ local function DressBlock(block, section, oneLine, inSummary, keepText)
 		height = height + NAMES_HEIGHT
 	end
 
-	local showBadge = shared and (finished or inSummary)
-	deco.badge:SetShown(showBadge)
-	deco.wash:SetShown(shared and finished)
-	if showBadge then
+	local markReady = shared and finished
+	deco.badge:SetShown(markReady)
+	deco.wash:SetShown(markReady)
+	if markReady then
 		ns.PlaceAfterText(deco.badge, block.HeaderText)
 	end
 
@@ -339,7 +374,7 @@ end
 -- They stay when the list was collapsed with them, as they are the way to open it again.
 local function UpdateTitles()
 	local module, container = QuestObjectiveTracker, ObjectiveTrackerFrame
-	local hide = ns.ListMode() ~= "off" and module.firstBlock ~= nil and module:IsShown()
+	local hide = ns.IsFoldingOn() and module.firstBlock ~= nil and module:IsShown()
 		and not module:IsCollapsed() and not container:IsCollapsed()
 	local hideMain = hide and IsFirstModule()
 	module.Header:SetShown(not hide)
@@ -351,43 +386,6 @@ local function UpdateTitles()
 	return (hide and module.Header:GetHeight() or 0) + (hideMain and LIST_TITLE_HEIGHT or 0)
 end
 
-function ns.IsMouseOverTracker()
-	local module = QuestObjectiveTracker
-	-- The round quest icons stick out on the left.
-	return module:IsVisible() and module:IsMouseOver(titleShift, 0, -10, 0)
-end
-
--- SUMMARY LINE ------------------------------------------------------------------------------------
-
-local summary
-
--- "4 more", then a tick and "5 to hand in": what is folded away.
-local function GetSummary()
-	if not summary then
-		summary = CreateFrame("Frame", nil, QuestObjectiveTracker.ContentsFrame)
-		summary:SetHeight(SUMMARY_HEIGHT)
-		summary.more = summary:CreateFontString(nil, "ARTWORK", "ObjectiveTrackerLineFont")
-		summary.more:SetPoint("LEFT")
-		summary.more:SetTextColor(0.8, 0.8, 0.8)
-		summary.tick = ns.CreateIcon(summary, "tick", 14)
-		summary.ready = summary:CreateFontString(nil, "ARTWORK", "ObjectiveTrackerLineFont")
-		summary.ready:SetPoint("LEFT", summary.tick, "RIGHT", 4, 0)
-		summary.ready:SetTextColor(ns.GREEN.r, ns.GREEN.g, ns.GREEN.b)
-	end
-	return summary
-end
-
-local function FillSummary(more, ready)
-	local frame = GetSummary()
-	frame.more:SetText(more > 0 and more .. " more" or "")
-	frame.tick:SetShown(ready > 0)
-	frame.tick:ClearAllPoints()
-	frame.tick:SetPoint("LEFT", more > 0 and frame.more:GetStringWidth() + 12 or 0, 0)
-	frame.ready:SetText(ready > 0 and ready .. " to hand in" or "")
-	frame:SetShown(more > 0 or ready > 0)
-	return frame:IsShown() and frame
-end
-
 -- ARRANGING ---------------------------------------------------------------------------------------
 
 -- Arranges everything below the "Quests" title. Every block hangs directly off the module rather
@@ -397,11 +395,7 @@ local function Arrange()
 	for _, frame in pairs(sectionFrames) do
 		frame:Hide()
 	end
-	if summary then
-		summary:Hide()
-	end
 	wipe(ns.trackerOrder)
-	wipe(ns.navigationOrder)
 	titleShift = UpdateTitles()
 
 	if not module.firstBlock or not module:IsShown() or module:IsCollapsed() then
@@ -426,16 +420,6 @@ local function Arrange()
 		block = block.nextBlock
 	end
 
-	local questIDs = {}
-	for _, blocks in ipairs(sections) do
-		for _, questBlock in ipairs(blocks) do
-			table.insert(questIDs, questBlock.id)
-		end
-	end
-	ns.mainQuest = ns.PickMainQuest(questIDs)
-
-	local mode = ns.ListMode()
-	local folded = mode == "folded"
 	local contents = module.ContentsFrame
 	local y = TOP_GAP - titleShift	-- where the next thing goes
 	local bottom = y				-- where the last thing ended
@@ -454,79 +438,52 @@ local function Arrange()
 	for _, popup in ipairs(popups) do
 		Place(popup, popup.height)
 		table.insert(ns.trackerOrder, popup)
-		table.insert(ns.navigationOrder, popup)
 	end
 
 	-- Alone and with nothing finished there is only one group, which needs no title, unless it is
-	-- collapsed: then the title is the only way to open it again.
-	local showTitles = #sections[SHARED] > 0 or #sections[READY] > 0 or IsCollapsed(ALONE)
+	-- collapsed: then the title is the only way to open it again. The game's own titles are hidden
+	-- when every quest has one line, so then ours always show.
+	local showTitles = ns.IsFoldingOn() or #sections[SHARED] > 0 or #sections[READY] > 0 or IsCollapsed(ALONE)
 	local titles = {
 		[SHARED] = ns.SharedHeaderText(),
 		[ALONE] = ns.PartySize() > 0 and "Just you" or "In progress",
 		[READY] = "Ready to hand in",
 	}
 
-	local more, ready = 0, 0
 	for index, blocks in ipairs(sections) do
 		local collapsed = IsCollapsed(index)
 		if #blocks > 0 and showTitles then
 			local frame = GetSection(index)
-			table.insert(ns.navigationOrder, frame)
-			if not folded then
-				frame.label:SetText(titles[index])
-				frame.count:SetText(CountInLog(blocks))
-				frame.arrow:SetAtlas(collapsed and "ui-questtrackerbutton-secondary-expand"
-					or "ui-questtrackerbutton-secondary-collapse", true)
-				frame:ClearAllPoints()
-				frame:SetPoint("TOPLEFT", contents, "TOPLEFT", 0, -y)
-				frame:SetPoint("RIGHT", contents, "RIGHT")
-				frame:Show()
-				table.insert(ns.trackerOrder, frame)
-				bottom = y + SECTION_HEIGHT
-				y = bottom + SECTION_GAP
-			end
+			frame.label:SetText(titles[index])
+			frame.count:SetText(CountInLog(blocks))
+			frame.arrow:SetAtlas(collapsed and "ui-questtrackerbutton-secondary-expand"
+				or "ui-questtrackerbutton-secondary-collapse", true)
+			frame:ClearAllPoints()
+			frame:SetPoint("TOPLEFT", contents, "TOPLEFT", 0, -y)
+			frame:SetPoint("RIGHT", contents, "RIGHT")
+			frame:Show()
+			table.insert(ns.trackerOrder, frame)
+			bottom = y + SECTION_HEIGHT
+			y = bottom + SECTION_GAP
 		end
 		for _, questBlock in ipairs(blocks) do
-			local questID = questBlock.id
-			local isMain = folded and questID == ns.mainQuest
-			local wanted
-			if folded then
-				wanted = isMain or ns.IsFlashing(questID)
-			else
-				wanted = not collapsed
-			end
-			local oneLine = mode == "controller" and questID ~= ns.GetHighlightedQuest()
+			local oneLine = ns.IsOneLine(questBlock.id)
 			-- An animation is never cut short, whether by hiding the quest or by hiding its lines.
-			local busy = (not wanted or oneLine) and MustStayVisible(questBlock)
+			local busy = (collapsed or oneLine) and MustStayVisible(questBlock)
 			if busy then
 				CheckAgainSoon()
 				oneLine = false
 			end
-			local shown = wanted or busy
 			-- The game shows each block again whenever it redraws, so this is set every time.
+			local shown = busy or not collapsed
 			questBlock:SetShown(shown)
 			if shown then
-				-- Where to hand in a finished quest is worth knowing for the quest being looked at.
-				local keepText = isMain or (mode == "controller" and not oneLine and not busy)
-				Place(questBlock, DressBlock(questBlock, index, oneLine, folded, keepText),
-					oneLine and ROW_GAP or BLOCK_GAP)
+				Place(questBlock, DressBlock(questBlock, index, oneLine), oneLine and ROW_GAP or BLOCK_GAP)
 				table.insert(ns.trackerOrder, questBlock)
 			else
 				DimExtras(questBlock, true)
-				if C_QuestLog.IsOnQuest(questID) then
-					more = more + (index ~= READY and 1 or 0)
-					ready = ready + (index == READY and 1 or 0)
-				end
-			end
-			if not collapsed or shown then
-				table.insert(ns.navigationOrder, questBlock)
 			end
 		end
-	end
-
-	local line = folded and FillSummary(more, ready)
-	if line then
-		Place(line, SUMMARY_HEIGHT)
 	end
 
 	-- Whatever sits below the quests in the list is anchored to this frame's bottom edge.
@@ -577,7 +534,11 @@ end)
 
 -- In a party the game already shows everyone's progress here, so only the missing text is added.
 hooksecurefunc(QuestObjectiveTracker, "OnBlockHeaderEnter", function(_, block)
-	if not IsQuestBlock(block) or not C_QuestLog.IsComplete(block.id) then
+	if not IsQuestBlock(block) then
+		return
+	end
+	local complete = C_QuestLog.IsComplete(block.id)
+	if not complete and (IsInGroup() or not ns.IsOneLine(block.id)) then
 		return
 	end
 	if not IsInGroup() then
@@ -585,6 +546,12 @@ hooksecurefunc(QuestObjectiveTracker, "OnBlockHeaderEnter", function(_, block)
 		GameTooltip:SetPoint("TOPRIGHT", block, "TOPLEFT", 0, 0)
 		GameTooltip:SetOwner(block, "ANCHOR_PRESERVE")
 		GameTooltip:SetText(C_QuestLog.GetTitleForQuestID(block.id))
+	end
+	if not complete then
+		for _, objective in ipairs(C_QuestLog.GetQuestObjectives(block.id) or {}) do
+			local shade = objective.finished and 0.6 or 1
+			GameTooltip:AddLine(objective.text, shade, shade, shade, true)
+		end
 	end
 	ns.AddReadyText(GameTooltip, block.id)
 	GameTooltip:Show()

@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002
 ## Title: Party Quest List
-## Notes: Shows which of your quests your party is also on, in the on-screen quest list, the quest log and the map, and keeps the on-screen list down to the quest you are working on.
-## Version: 0.6.0
+## Notes: Shows which of your quests your party is also on, in the on-screen quest list, the quest log and the map, and keeps the on-screen list to one line for each quest.
+## Version: 0.7.0
 ## SavedVariables: PartyQuestListDB
 ## SavedVariablesPerCharacter: PartyQuestListCharDB
 ## IconTexture: Interface\AddOns\PartyQuestList\Media\badge

@@ -17,7 +17,7 @@ local function GetRowArt(row)
 			frame = frame,
 			tick = ns.CreateIcon(frame, "tick", 22),
 			badge = ns.CreateIcon(frame, "badge", 14),
-			wash = ns.CreateWash(row),
+			wash = ns.CreateWash(row, 0.16, 0.51, 0.78),
 		}
 		-- Centred on the game's round quest icon, which sits 6 across and 4 down and is 20 wide.
 		art.tick:SetPoint("CENTER", row, "TOPLEFT", 16, -14)
