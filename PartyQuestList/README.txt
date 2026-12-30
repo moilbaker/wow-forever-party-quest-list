@@ -1,4 +1,4 @@
-PARTY QUEST LIST 0.5.0, for World of Warcraft: Forever
+PARTY QUEST LIST 0.6.0, for World of Warcraft: Forever
 
 INSTALL
 1. Copy the PartyQuestList folder into
@@ -8,6 +8,18 @@ INSTALL
 3. On the character screen, click AddOns and check that Party Quest List is ticked.
 
 Only you need it. The people you play with don't have to install anything.
+
+THE SHORT LIST
+- While you play, the on-screen list shows one quest with its objectives, and one line for the rest,
+  such as "4 more, 5 to hand in". The "All Objectives" and "Quests" titles are hidden.
+- The quest in view is the one you picked (the one the game's arrow points to). If you picked none, it is
+  the last one you made progress on.
+- When another quest moves on, it shows for a few seconds.
+- With a controller: hold both shoulder buttons and press up on the D-pad to go into the list. The whole
+  list opens, and the quest you are on shows its objectives, its quest item and its voice-over button. Press the
+  bottom face button to pick that quest. Leave the list and it folds away again.
+- With a mouse: move over the list to open all of it.
+- /pql fold turns this off, for the full list all the time.
 
 WHAT IT DOES
 - On-screen list: sorts quests into "Shared with <name>" (or "Shared with party"),
@@ -38,4 +50,5 @@ GOOD TO KNOW
 
 COMMANDS
 /pql        lists the shared quests and the zone decision for each quest, and redraws both lists
+/pql fold   turns the short list on or off
 /pql zone   turns tracking by zone on or off (off brings back the quests it untracked)

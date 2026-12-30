@@ -1,7 +1,8 @@
 # Party Quest List
 
-An addon for World of Warcraft: Forever that makes the on-screen quest list shorter and shows which quests your party is also on.
+An addon for World of Warcraft: Forever that keeps the on-screen quest list down to the quest you are working on and shows which quests your party is also on.
 
+- **One quest open:** while you play, only the quest you picked shows its objectives, with one line for the rest, such as "4 more, 5 to hand in". A quest that moves on shows for a few seconds. The whole list opens while your controller is in it or your mouse is over it.
 - **Shared quests:** groups quests into "Shared with …", "Just you" and "Ready to hand in", and marks shared quests in the quest log and on the world map. Nobody else has to install anything.
 - **Current zone only:** tracks the quests you can progress or hand in where you are, and untracks the rest.
 - **Finished quests:** shrink to one line with a green tick.
@@ -12,7 +13,7 @@ An addon for World of Warcraft: Forever that makes the on-screen quest list shor
 
 ## Download
 
-**[Download PartyQuestList.zip](https://github.com/moilbaker/wow-forever-party-quest-list/raw/main/download/PartyQuestList.zip)** (version 0.5.0)
+**[Download PartyQuestList.zip](https://github.com/moilbaker/wow-forever-party-quest-list/raw/main/download/PartyQuestList.zip)** (version 0.6.0)
 
 ## Install
 
@@ -26,6 +27,7 @@ An addon for World of Warcraft: Forever that makes the on-screen quest list shor
 | --- | --- |
 | `/pql` | Lists shared quests and says why each quest is or isn't tracked here |
 | `/pql zone` | Turns tracking by zone on or off |
+| `/pql fold` | Turns folding the on-screen list on or off |
 
 Behaviour and limits are described in [PartyQuestList/README.txt](PartyQuestList/README.txt).
 
@@ -35,6 +37,7 @@ Behaviour and limits are described in [PartyQuestList/README.txt](PartyQuestList
 | --- | --- |
 | `Core.lua` | Party lookups, shared artwork, events and the slash command |
 | `Zone.lua` | Decides which quests belong to the current zone, and tracks them |
+| `Fold.lua` | Decides what the on-screen list shows, and when it opens |
 | `Tracker.lua` | Arranges the on-screen quest list |
 | `Gamepad.lua` | Controller navigation and tooltips |
 | `QuestLog.lua` | Ticks, badges and counts in the quest log |

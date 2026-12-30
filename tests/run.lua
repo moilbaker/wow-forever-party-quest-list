@@ -2,6 +2,7 @@ package.path = os.getenv("TESTS") .. "/?.lua;" .. package.path
 local W = require("wow")
 local New, noop = W.New, function() end
 local container, module = W.LoadTracker()
+local gameUpdate = container.Update	-- the game keeps a reference too, so hooks on it are not run
 
 -- The quest log
 Constants = { QuestWatchConsts = { MAX_QUEST_WATCHES = 25 } }
@@ -100,7 +101,7 @@ end
 
 -- Helpers ------------------------------------------------------------------------------------------
 local function Block(id) return module:GetExistingBlock(id) end
-local function Update() module:MarkDirty(); container:Update(true) end
+local function Update() module:MarkDirty(); gameUpdate(container, true) end
 local function Order() local o = {}; for _, b in ipairs(ns.trackerOrder) do if not b.isSection then o[#o + 1] = b.id end end return table.concat(o, " ") end
 local function Sections()
 	local o = {}
@@ -126,6 +127,7 @@ local function Click(label)
 end
 local function Name(b) return b.isSection and b.label:GetText() or tostring(b:GetParent().id) end
 local passed, failed = 0, 0
+local folding = false	-- most tests are about the full list
 local function Test(name, fn)
 	W.quests = {
 		{ id = 1, zone = "Duskwood", title = "Rot Blossoms", objectives = { { "3/8 Rot Blossom" } } },
@@ -135,9 +137,9 @@ local function Test(name, fn)
 		{ id = 5, zone = "Alterac", title = "Dark Threat", objectives = {}, text = "Take the powder to Ashlan Stonesmirk, the explosives expert in Dun Modr." },
 	}
 	W.party, W.combat, W.gamepad, W.collapsed = {}, false, false, nil
-	PartyQuestListDB = nil
+	PartyQuestListDB = { foldingOff = not folding or nil }; W.selected, W.menuOpen, W.mouseOver, W.mouselook = nil, nil, nil, nil
 	module:SetCollapsed(false); W.time = W.time + 100
-	W.rewardQuest = nil; W.zone = nil; W.arrow = nil; W.taxi = nil; PartyQuestListCharDB = nil; W.Fire("none"); for id = 1, 6 do W.Send("QUEST_REMOVED", id) end
+	W.rewardQuest = nil; W.zone = nil; W.arrow = nil; W.taxi = nil; PartyQuestListCharDB = nil; container:UnfocusGamepad(); W.Fire("none"); W.Fire("none"); for id = 1, 6 do W.Send("QUEST_REMOVED", id) end
 	for id = 1, 5 do local b = Block(id); if b and b.activeAnim then b.activeAnim:Stop() end end
 	Update()
 	local ok, err = xpcall(fn, debug.traceback)
@@ -340,6 +342,110 @@ end)
 Test("mouse and keyboard players get no controller changes", function()
 	W.jumps = {}; ns.Refresh(); assert(next(W.jumps) == nil)
 end)
+
+-- Folding ------------------------------------------------------------------------------------------
+folding = true
+local function Later(seconds) W.time = W.time + (seconds or 0); W.Fire("none") end
+local function Summary()
+	for _, f in ipairs({ module.ContentsFrame:GetChildren() }) do
+		if f.more and f:IsShown() then return ((f.more:GetText() .. ", " .. f.ready:GetText()):gsub("^, ", ""):gsub(", $", "")) end
+	end
+	return ""
+end
+local function Deco(id) for _, c in ipairs({ Block(id):GetChildren() }) do if c._kind == "Frame" and c:GetFrameLevel() >= Block(id):GetFrameLevel() + 10 then return c end end end
+local function Progress(id) for _, r in ipairs({ Deco(id):GetRegions() }) do if r:IsShown() and (r:GetText() or ""):find("^%d+/%d+$") then return r:GetText() end end end
+local function Enter() W.gamepad = true; Update(); container:OnSmartNavFocus(); container:FocusGamepad() end
+local function Leave() container:UnfocusGamepad(); Later() end
+local function Mouse(over, seconds) W.mouseOver = over and module or nil; for f in pairs(W.ticking or {}) do for _ = 1, seconds * 10 do f:Run("OnUpdate", 0.1001) end end end
+Test("fold: one quest, its text, and a summary; no titles", function()
+	Eq(Order(), "1"); Eq(Summary(), "2 more, 2 to hand in"); Eq(Sections(), ""); assert(VisibleLines(Block(1)) > 0)
+	assert(not module.Header:IsShown() and not container.Header:IsShown())
+	assert(module:GetHeight() < 40, module:GetHeight()); Update(); Eq(Order(), "1"); assert(not container.Header:IsShown())
+	gameUpdate(container, true); assert(not container.Header:IsShown(), "after an update for another part of the list")
+	Eq(Block(1):Top(), module.ContentsFrame:Top() + 38 + 26 - 8, "moved up into the room of the titles")
+end)
+Test("fold: the picked quest stays in view, also when finished", function()
+	W.arrow = 4; Update(); Eq(Order(), "4"); Eq(Summary(), "2 more, 2 to hand in")
+	W.arrow = 2; Update(); Eq(Order(), "2"); Eq(Summary(), "3 more, 1 to hand in"); assert(VisibleLines(Block(2)) > 0, "where to hand in")
+	W.arrow = 99; Update(); Eq(Order(), "1", "a quest that isn't in the list")
+end)
+Test("fold: progress shows for a few seconds and then folds away", function()
+	W.arrow = 1; Update(); W.Send("QUEST_WATCH_UPDATE", 4); Eq(Order(), "1 4"); Eq(Summary(), "1 more, 2 to hand in")
+	Later(7); Eq(Order(), "1"); W.arrow = nil; Update(); Eq(Order(), "4", "with nothing picked, the last one that moved on")
+end)
+Test("fold: only one quest means no summary", function() W.quests = { W.quests[1] }; Update(); Eq(Order(), "1"); Eq(Summary(), "") end)
+Test("fold: the controller opens the list at the quest in view, one open at a time", function()
+	W.arrow = 3; Enter(); Eq(Order(), "1 3 4 2 5"); Eq(Summary(), ""); Eq(W.selected, Block(3).poiButton)
+	Eq(Sections(), "In progress=3; Ready to hand in=2"); assert(not container.Header:IsShown())
+	Eq(VisibleLines(Block(1)), 0); assert(VisibleLines(Block(3)) > 0); Eq(Progress(1), "3/8"); Eq(Progress(4), "0/2"); Eq(Progress(3), nil)
+	SmartNavigation:SelectButton(Block(4).poiButton); Eq(VisibleLines(Block(4)), 2); Eq(VisibleLines(Block(3)), 0); Eq(Progress(3), "1/20")
+	SmartNavigation:SelectButton(Block(2).poiButton); assert(VisibleLines(Block(2)) > 0, "where to hand in"); Eq(VisibleLines(Block(4)), 0)
+	Leave(); Eq(Order(), "3"); Eq(Summary(), "2 more, 2 to hand in"); Eq(Progress(3), nil)
+end)
+Test("fold: the controller's steps are ready before it enters", function()
+	W.gamepad = true; Update(); local seen, at = {}, W.jumps[module.Header].DOWN
+	while at do seen[#seen + 1] = Name(at); at = W.jumps[at].DOWN end
+	Eq(table.concat(seen, " "), "In progress 1 3 4 Ready to hand in 2 5")
+	Eq(W.jumps[W.jumps[module.Header].DOWN].UP, nil, "nothing above, as the title is hidden")
+end)
+Test("fold: opens during a fight, following the game's own selection", function()
+	W.arrow = 4; W.gamepad = true; Update(); W.combat = true; W.jumps = {}; container:OnSmartNavFocus(); container:FocusGamepad()
+	Eq(Order(), "1 3 4 2 5"); Eq(W.selected, Block(1).poiButton); assert(VisibleLines(Block(1)) > 0); Eq(VisibleLines(Block(4)), 0)
+	SmartNavigation:SelectButton(Block(4).poiButton); assert(VisibleLines(Block(4)) > 0)
+	Leave(); Eq(Order(), "4")
+end)
+Test("fold: a quest's menu keeps the list open", function()
+	Enter(); W.menuOpen = true; Leave(); Eq(Order(), "1 3 4 2 5"); W.menuOpen = nil; Later(); Eq(Order(), "1")
+	Enter(); container:UnfocusGamepad(); container:FocusGamepad(); Later(); Eq(Order(), "1 3 4 2 5", "straight back"); Leave()
+end)
+Test("fold: item and play buttons only on the open quest", function()
+	W.Q(3).item, W.Q(4).item = true, true; W.arrow = 3; Update()
+	local play = New("Button", Block(4)); local item3, item4 = Block(3).ItemButton, Block(4).ItemButton
+	assert(item3:GetAlpha() == 1 and item3:IsMouseEnabled()); assert(item4:GetAlpha() == 0 and not item4:IsMouseEnabled())
+	Enter(); Eq(play:GetAlpha(), 0); Eq(item4:GetAlpha(), 0); item4:Run("OnEnter"); Eq(play:GetAlpha(), 1); Eq(item4:GetAlpha(), 1); Eq(item3:GetAlpha(), 0)
+	W.Q(3).item = nil; Update(); Eq(item3:GetAlpha(), 1, "given back as it was"); Leave()
+	play:SetParent(nil)
+end)
+Test("fold: animations are never cut short", function()
+	W.arrow = 1; Update(); local _, line = next(Block(3).usedLines); line.state = ObjectiveTrackerAnimLineState.Completing
+	ns.Refresh(); Eq(Order(), "1 3"); Enter(); assert(VisibleLines(Block(3)) > 0)
+	line.state = nil; Later(); Eq(VisibleLines(Block(3)), 0); Leave(); Eq(Order(), "1")
+end)
+Test("fold: the mouse opens the full list, and passing over doesn't", function()
+	Mouse(true, 0.1); Mouse(false, 0.1); Eq(Order(), "1")
+	Mouse(true, 0.5); Eq(Order(), "1 3 4 2 5"); assert(VisibleLines(Block(1)) > 0 and VisibleLines(Block(4)) > 0)
+	W.menuOpen = true; Mouse(false, 2); Eq(Order(), "1 3 4 2 5"); W.menuOpen = nil; Mouse(false, 1); Eq(Order(), "1")
+	W.mouselook = true; Mouse(true, 1); Eq(Order(), "1", "turning the camera")
+end)
+Test("fold: shared quests carry the badge", function()
+	W.party = { { name = "Thrain", quests = { 4 } } }; W.Fire("GROUP_ROSTER_UPDATE"); Eq(Order(), "4")
+	local shown = 0; for _, r in ipairs({ Deco(4):GetRegions() }) do if r._kind == "Texture" and r:IsShown() then shown = shown + 1 end end
+	Eq(shown, 1); W.arrow = 1; Update(); Eq(Order(), "1"); Eq(Summary(), "2 more, 2 to hand in")
+end)
+Test("fold: the game's titles come back when the list is collapsed or folding is off", function()
+	module:SetCollapsed(true); Update(); assert(module.Header:IsShown() and container.Header:IsShown()); Eq(module:GetHeight(), module.contentsHeight)
+	module:SetCollapsed(false); Update(); assert(not module.Header:IsShown())
+	local p = print; print = noop; SlashCmdList.PARTYQUESTLIST("fold"); assert(module.Header:IsShown() and container.Header:IsShown())
+	Eq(Order(), "1 3 4 2 5"); NoOverlap(); SlashCmdList.PARTYQUESTLIST("Fold"); print = p; Eq(Order(), "1")
+end)
+Test("fold: the main title stays above another part of the list", function()
+	local other = { GetContentsHeight = function() return 50 end, Update = noop, IsTruncated = noop, ClearAllPoints = noop, SetPoint = noop, hasDisplayPriority = false }
+	setmetatable(other, { __index = New("Frame", container) }); table.insert(container.modules, 1, other); Update()
+	assert(container.Header:IsShown() and not module.Header:IsShown()); Eq(Block(1):Top(), module.ContentsFrame:Top() + 26 - 8)
+	table.remove(container.modules, 1); Update(); assert(not container.Header:IsShown())
+end)
+Test("fold: handing in the quest in view", function()
+	W.arrow = 2; Update(); module:OnEvent("QUEST_TURNED_IN", 2); table.remove(W.quests, 2); W.arrow = nil; Update()
+	assert(Block(2):IsShown(), "closing animation"); module:RemoveBlockFromCache(Block(2)); Update(); Eq(Order(), "1"); Eq(Summary(), "2 more, 1 to hand in")
+end)
+Test("fold: never writes to the game's tracker", function()
+	local function Snap(t) local s = {}; for k, v in pairs(t) do if type(k) == "string" and k:sub(1, 1) ~= "_" then s[k] = v end end return s end
+	W.gamepad = true; Update(); local list = { module, container, Block(1), Block(2) }; local before = {}
+	for i, t in ipairs(list) do before[i] = Snap(t) end
+	ns.ControllerEntered(); ns.HighlightQuest(2); Leave(); W.Send("QUEST_WATCH_UPDATE", 3)
+	for i, t in ipairs(list) do local after = Snap(t); for f, v in pairs(after) do Eq(v, before[i][f], f) end; for f in pairs(before[i]) do assert(after[f] ~= nil, f) end end
+end)
+folding = false
 
 -- Quest log ----------------------------------------------------------------------------------------
 local function Row(id) return QuestLogQuests_GetQuestButton(id) end

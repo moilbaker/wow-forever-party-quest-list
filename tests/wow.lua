@@ -69,12 +69,22 @@ function Region:SetFrameLevel(l) self._level = l end
 function Region:GetScale() return 1 end
 function Region:CreateTexture() return New("Texture", self) end
 function Region:CreateFontString() return New("FontString", self) end
-function Region:SetScript(n, f) self._scripts[n] = f end
+function Region:SetScript(n, f) self._scripts[n] = f; if n == "OnUpdate" then W.ticking = W.ticking or {}; W.ticking[self] = true end end
 function Region:GetScript(n) return self._scripts[n] end
 function Region:HookScript(n, f) local o = self._scripts[n]; self._scripts[n] = function(...) if o then o(...) end; f(...) end end
 function Region:Run(n, ...) if self._scripts[n] then self._scripts[n](self, ...) end end
 function Region:RegisterEvent(e) W.listeners = W.listeners or {}; W.listeners[e] = W.listeners[e] or {}; W.listeners[e][self] = true end
-for _, n in ipairs({ "SetTextColor", "SetDrawLayer", "SetMaxLines", "SetJustifyH", "SetTexture", "SetColorTexture", "SetGradient", "SetAlpha", "SetAtlas", "SetTexCoord", "SetDesaturated", "Restart", "RegisterForClicks", "SetPingWorldMap", "SetStyle", "SetSelected", "UpdateButtonStyle", "SetFontObject", "EnableMouse", "SetVertexColor", "UnregisterEvent" }) do Region[n] = noop end
+for _, n in ipairs({ "SetTextColor", "SetDrawLayer", "SetMaxLines", "SetJustifyH", "SetTexture", "SetColorTexture", "SetGradient", "SetAtlas", "SetTexCoord", "SetDesaturated", "Restart", "RegisterForClicks", "SetPingWorldMap", "SetStyle", "SetSelected", "UpdateButtonStyle", "SetFontObject", "SetVertexColor", "UnregisterEvent" }) do Region[n] = noop end
+function Region:SetAlpha(a) self._alpha = a end
+function Region:GetAlpha() return self._alpha or 1 end
+function Region:EnableMouse(on) self._mouse = on end
+function Region:IsMouseEnabled() return self._mouse ~= false end
+function Region:IsMouseOver() return W.mouseOver == self end
+function Region:IsObjectType(t) return self._kind == t end
+function Region:SetAttribute(k, v) self._attributes = self._attributes or {}; self._attributes[k] = v end
+function Region:GetAttribute(k) return self._attributes and self._attributes[k] end
+IsMouselooking = function() return W.mouselook end
+Menu = { GetManager = function() return { IsAnyMenuOpen = function() return W.menuOpen or false end } end }
 function Region:SetQuestID(id) self.questID = id end
 
 -- Lua extras the client provides
@@ -138,6 +148,7 @@ C_QuestLog = setmetatable({
 	GetNumQuestLogEntries = function() local e = Entries(); return #e, #W.quests end,
 	GetInfo = function(i) return Entries()[i] end,
 	GetLogIndexForQuestID = function(id) for i, e in ipairs(Entries()) do if e.questID == id then return i end end end,
+	GetQuestObjectives = function(id) local o = {}; for i, x in ipairs(Q(id).objectives or {}) do local a, b = x[1]:match("^(%d+)/(%d+)"); o[i] = { text = x[1], finished = x[2] or false, numFulfilled = tonumber(a), numRequired = tonumber(b) } end return o end,
 	GetTitleForQuestID = function(id) local q = Q(id); return q and q.title end,
 	GetNumQuestWatches = function() return #Watched() end,
 	GetQuestIDForQuestWatchIndex = function(i) return Watched()[i] end,
@@ -192,12 +203,12 @@ function W.Build(template, parent)
 	if template == "ObjectiveTrackerPOIButtonTemplate" then local b = New("Button", parent); b:SetSize(20, 20); b.AddAnim = New("Anim"); b:SetScript("OnEnter", noop); return b end
 	if template == "ObjectiveTrackerQuestPOIBlockTemplate" then
 		local b = New("Frame", parent); Mixin(b, ObjectiveTrackerAnimBlockMixin, ObjectiveTrackerQuestPOIBlockMixin)
-		b.HeaderText = New("FontString", b); b.HeaderText:SetPoint("TOPLEFT"); b.HeaderButton = New("Button", b)
+		b:SetWidth(240); b.HeaderText = New("FontString", b); b.HeaderText:SetPoint("TOPLEFT"); b.HeaderButton = New("Button", b)
 		b.AddAnim, b.TurnInAnim, b.RemoveAnim = New("Anim"), New("Anim"), New("Anim"); b.template = template; return b end
 	if template == "QuestObjectiveLineTemplate" then
 		local l = New("Frame", parent); Mixin(l, QuestObjectiveLineMixin); l.Text, l.Dash, l.Icon, l.Glow, l.CheckGlow = New("FontString", l), New("FontString", l), New("Texture", l), New("Texture", l), New("Texture", l)
 		l.GlowAnim, l.CheckAnim, l.FadeOutAnim, l.FadeInAnim = New("Anim"), New("Anim"), New("Anim"), New("Anim"); return l end
-	if template == "QuestObjectiveItemButtonTemplate" then local b = New("Button", parent); b:SetSize(26, 26); b.SetUp = noop; return b end
+	if template == "QuestObjectiveItemButtonTemplate" then local b = New("Button", parent); b:SetSize(26, 26); b.SetUp = function(s, i) s:SetAttribute("questID", C_QuestLog.GetInfo(i).questID) end; b:SetScript("OnEnter", noop); return b end
 	error("unknown template " .. tostring(template))
 end
 
@@ -228,10 +239,11 @@ function W.LoadTracker()
 	SmartNavigation_ClearJumpNavigationOverrides = function(b) W.jumps[b] = nil end
 	SmartNavigation_AddIgnoreInputNavigationOverride = function(b, d) SmartNavigation_AddJumpNavigationOverride(b, d, true) end
 	SmartNavigation_MarkFrameIgnored = noop; SmartNavigation_ClearIgnoreStatus = noop
-	SmartNavigation = { GetCurrentButton = noop, SelectButton = function(_, b) W.selected = b end, SetTargetButtonForFrame = function(_, _, b) W.selected = b end }
+	SmartNavigation = { GetCurrentButton = function() return W.selected end, SelectButton = function(_, b) W.selected = b; b:Run("OnEnter") end, SetTargetButtonForFrame = function(s, _, b) s:SelectButton(b) end }
 
 	local c = New("Frame", UIParent, "ObjectiveTrackerFrame"); Mixin(c, ObjectiveTrackerContainerMixin, ObjectiveTrackerFrameMixin)
 	c.modules, c.topPaddingProviders, c.topModulePadding, c.bottomModulePadding, c.moduleSpacing = {}, {}, 0, 10, 10
+	c.gamepadFooter = Blank
 	c:SetSize(260, 2000); c.Header = New("Frame", c); c.NineSlice = New("Frame", c); c.IsInDefaultPosition = noop
 	local m = New("Frame", c, "QuestObjectiveTracker"); Mixin(m, QuestObjectiveTrackerMixin)
 	m.Header = New("Frame", m); m.Header:SetHeight(26); m.Header:SetPoint("TOPLEFT"); m.Header.Text = New("FontString", m.Header); m.Header.PlayAddAnimation = noop; m.Header.SetCollapsed = noop

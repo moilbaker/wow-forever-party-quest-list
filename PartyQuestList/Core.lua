@@ -178,10 +178,15 @@ C_Timer.NewTicker(5, function()
 end)
 
 -- /pql prints what the addon sees, for working out why a quest is or isn't shown. "/pql zone"
--- turns tracking by zone on or off.
+-- turns tracking by zone on or off, and "/pql fold" the folding of the on-screen list.
 SLASH_PARTYQUESTLIST1 = "/pql"
 SlashCmdList.PARTYQUESTLIST = function(text)
-	if strtrim(text or ""):lower() == "zone" then
+	local command = strtrim(text or ""):lower()
+	if command == "fold" then
+		ns.ToggleFolding()
+		print("|cff6cc4ffParty Quest List|r: folding the quest list is " .. (ns.IsFoldingOn() and "on." or "off."))
+		return
+	elseif command == "zone" then
 		ns.ToggleZoneTracking()
 		print("|cff6cc4ffParty Quest List|r: tracking by zone is " .. (ns.IsZoneTrackingOn() and "on." or "off."))
 		return
