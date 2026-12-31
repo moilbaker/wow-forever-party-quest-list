@@ -108,7 +108,9 @@ function Region:Play() self.playing = true end
 function Region:Stop() if self.playing then self.playing = false; self:Run("OnStop") end end
 GetQuestID = function() return W.rewardQuest end; GetQuestReward = function() end
 GetTime = function() return W.time end
-C_Timer = { After = function(_, f) table.insert(W.timers, f) end, NewTicker = function(_, f) W.ticker = f end }
+W.tickers = {}
+W.ticker = function() for _, f in ipairs(W.tickers) do f() end end
+C_Timer = { After = function(_, f) table.insert(W.timers, f) end, NewTicker = function(_, f) table.insert(W.tickers, f) end }
 CreateFrame = function(kind, name, parent) return New(kind, parent, name) end
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a, GetRGB = function() return r, g, b end } end
 SlashCmdList = {}

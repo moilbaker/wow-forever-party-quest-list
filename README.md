@@ -13,7 +13,7 @@ An addon for World of Warcraft: Forever that keeps the on-screen quest list to o
 
 ## Download
 
-**[Download PartyQuestList.zip](https://github.com/moilbaker/wow-forever-party-quest-list/raw/main/download/PartyQuestList.zip)** (version 0.7.0)
+**[Download PartyQuestList.zip](https://github.com/moilbaker/wow-forever-party-quest-list/raw/main/download/PartyQuestList.zip)** (version 0.7.1)
 
 ## Install
 

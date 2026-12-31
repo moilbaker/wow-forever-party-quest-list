@@ -17,6 +17,7 @@ local SECTION_GAP = 8
 local MIN_BLOCK_HEIGHT = 16
 local NAMES_HEIGHT = 16
 local COMPLETION_ANIMATION_SECONDS = 4
+local BUTTON_CHECK_SECONDS = 0.5	-- how often to look for buttons from other addons
 local MAX_ANIMATION_SECONDS = 4
 
 local sectionFrames = {}
@@ -228,6 +229,16 @@ local function ForeignButtons(block)
 	return buttons
 end
 
+local function CountShown(buttons)
+	local count = 0
+	for _, button in ipairs(buttons) do
+		if button:IsShown() then
+			count = count + 1
+		end
+	end
+	return count
+end
+
 -- Puts "8/10" at the end of a quest's line. Returns the height that the line needs.
 local function PlaceProgress(block, progress, text)
 	local right, height = 2, 0
@@ -237,10 +248,8 @@ local function PlaceProgress(block, progress, text)
 		if block.ItemButton then
 			right, height = 30, 26
 		end
-		for _, button in ipairs(ForeignButtons(block)) do
-			if button:IsShown() then
-				right, height = math.max(right, 20), block.ItemButton and 42 or height
-			end
+		if CountShown(ForeignButtons(block)) > 0 then
+			right, height = math.max(right, 20), block.ItemButton and 42 or height
 		end
 	end
 	progress:SetText(text or "")
@@ -276,9 +285,11 @@ local function DressBlock(block, section, oneLine)
 	-- With a controller, the buttons of a quest appear once it is selected.
 	local dim = oneLine and ns.IsGamepad()
 	DimExtras(block, dim)
-	for _, button in ipairs(ForeignButtons(block)) do
+	local buttons = ForeignButtons(block)
+	for _, button in ipairs(buttons) do
 		SetDimmed(button, dim)
 	end
+	deco.buttonsSeen = CountShown(buttons)
 	height = math.max(height, PlaceProgress(block, deco.progress, oneLine and ns.ProgressText(questID) or nil))
 	deco.glow:SetShown(ns.IsFoldingOn() and ns.IsFlashing(questID))
 
@@ -498,6 +509,21 @@ function ns.RefreshTracker()
 end
 
 hooksecurefunc(QuestObjectiveTracker, "EndLayout", Arrange)
+
+-- Other addons can add or remove a button without a redraw of the list. Spoken does so once its voice
+-- packs have loaded, some time after logging in, and its button would then cover the count.
+C_Timer.NewTicker(BUTTON_CHECK_SECONDS, function()
+	if not ns.IsFoldingOn() or not QuestObjectiveTracker:IsVisible() then
+		return
+	end
+	for _, block in ipairs(ns.trackerOrder) do
+		local deco = decorations[block]
+		if deco and deco.buttonsSeen ~= CountShown(ForeignButtons(block)) then
+			ns.RefreshTracker()
+			return
+		end
+	end
+end)
 
 -- The game brings its main title back on every update, and another part of the list may have come in
 -- above the quests. This is the last step of the game's update. The update itself can't be hooked,

@@ -1,4 +1,4 @@
-PARTY QUEST LIST 0.7.0, for World of Warcraft: Forever
+PARTY QUEST LIST 0.7.1, for World of Warcraft: Forever
 
 INSTALL
 1. Copy the PartyQuestList folder into
